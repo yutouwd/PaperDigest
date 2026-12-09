@@ -23,11 +23,29 @@ function library(root) {
     if (!/^[a-f0-9]{64}$/.test(id)) throw Error('论文编号无效')
     return path.join(root,id+ext)
   }
-  const read = id => JSON.parse(fs.readFileSync(file(id,'.json'),'utf8'))
+  function read(id) {
+    const doc=JSON.parse(fs.readFileSync(file(id,'.json'),'utf8'))
+    let migrated=false
+    for(const mark of doc.marks) for(const turn of mark.chat) {
+      if(!turn.id){turn.id=randomUUID();migrated=true}
+    }
+    if(migrated) save(doc)
+    return doc
+  }
   function save(doc) { atomic(file(doc.id,'.json'),JSON.stringify(doc)); return doc }
   function change(id,apply) { const doc=read(id); apply(doc); return save(doc) }
   return {
-    read, change, bytes:id=>fs.readFileSync(file(id,'.pdf')),
+    read, change,
+    remove(id,mid,tid) {
+      return change(id,doc=>{
+        if(tid===undefined) doc.marks=doc.marks.filter(m=>m.id!==mid)
+        else {
+          const mark=doc.marks.find(m=>m.id===mid)
+          if(mark) mark.chat=mark.chat.filter(turn=>turn.id!==tid)
+        }
+      })
+    },
+    bytes:id=>fs.readFileSync(file(id,'.pdf')),
     list:()=>fs.readdirSync(root).filter(n=>/^[a-f0-9]{64}\.json$/.test(n)).map(n=>read(n.slice(0,-5))).sort((a,b)=>b.opened-a.opened).map(({id,title,opened})=>({id,title,opened})),
     import(bytes,title) {
       if(!bytes.subarray(0,1024).includes(Buffer.from('%PDF-'))) throw Error('文件缺少 PDF 标识')
