@@ -1,0 +1,47 @@
+{
+  "name": "paper-digest",
+  "productName": "Paper Digest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local desktop PDF reader with passage-grounded AI notes",
+  "author": "Paper Digest",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --linux AppImage",
+    "test": "node test/core.test.cjs",
+    "prestart": "node scripts/linux-sandbox.cjs"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "electron": "35.7.5",
+    "electron-builder": "26.0.12",
+    "pdfjs-dist": "4.10.38",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.7.3",
+    "vite": "6.3.6"
+  },
+  "build": {
+    "appId": "local.paperdigest.reader",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "category": "Office",
+      "target": [
+        "AppImage"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

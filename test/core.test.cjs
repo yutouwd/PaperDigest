@@ -1,0 +1,34 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const {library,arxivId}=require('../desktop/library.cjs')
+const {ask,executable}=require('../desktop/ai.cjs')
+function temp(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'digest-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir}
+test('arXiv forms preserve revisions and legacy categories',()=>{
+ for(const s of ['2401.01234v2','arXiv:2401.01234v2','https://arxiv.org/abs/2401.01234v2','https://arxiv.org/pdf/2401.01234v2.pdf?download=1'])assert.equal(arxivId(s),'2401.01234v2')
+ assert.equal(arxivId('https://arxiv.org/pdf/hep-th/9901001'),'hep-th/9901001')
+ for(const s of ['https://elsewhere.org/pdf/2401.12345','../x','https://arxiv.org/help'])assert.throws(()=>arxivId(s))
+})
+test('reopening and deduplication preserve notes, history, location and local bytes',t=>{
+ const root=temp(t),db=library(root),pdf=Buffer.from('%PDF-1.7\nfixture')
+ const doc=db.import(pdf,'A')
+ db.change(doc.id,d=>{d.page=2;d.offset=.45;d.zoom=1.4;d.marks.push({text:'excerpt',rects:[{page:2,x1:1,y1:2,x2:3,y2:4}],note:'note',chat:[{question:'q',answer:'a'}]})})
+ const again=library(root).import(pdf,'B')
+ assert.equal(again.page,2);assert.equal(again.offset,.45);assert.equal(again.zoom,1.4);assert.equal(again.marks[0].note,'note');assert.equal(again.marks[0].chat[0].answer,'a')
+ assert.deepEqual(db.bytes(doc.id),pdf);assert.equal(db.list().length,1)
+ assert.throws(()=>db.import(Buffer.from('<html>'),'error'));assert.throws(()=>db.bytes('../file'))
+})
+const mark={text:'Median',rects:[{page:3}],chat:[{question:'first',answer:'prior'}]}
+function mock(t,name,body){const f=path.join(temp(t),name);fs.writeFileSync(f,'#!/usr/bin/env node\n'+body,{mode:0o755});return f}
+for(const engine of ['claude','codex'])test(engine+' adapter handles stdin, history and output',async t=>{
+ const f=mock(t,engine,`const fs=require('fs');const p=fs.readFileSync(0,'utf8');if(!['Median','prior','follow-up'].every(s=>p.includes(s)))process.exit(2);const i=process.argv.indexOf('-o');if(i>=0) fs.writeFileSync(process.argv[i+1],'reply');else fs.writeSync(1,'reply')`)
+ assert.equal(executable(engine,f),f)
+ assert.equal(await ask(engine,f,mark,'follow-up',new AbortController().signal),'reply')
+})
+test('CLI failures and cancellation are reported',async t=>{
+ const failed=mock(t,'failed',"require('fs').writeSync(2,'login required');process.exit(1)")
+ await assert.rejects(ask('claude',failed,mark,'q',new AbortController().signal),/login required/)
+ const wait=mock(t,'wait','setInterval(()=>{},1000)')
+ const ctrl=new AbortController(),result=ask('claude',wait,mark,'q',ctrl.signal)
+ ctrl.abort();await assert.rejects(result,/取消/)
+})
