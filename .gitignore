@@ -1,3 +1,13 @@
 node_modules/
 dist/
 release/
+.aws/
+.codex/
+.agents/
+.env
+.env.*
+*.pdf
+*.bundle
+core
+core.*
+!test/core.test.cjs

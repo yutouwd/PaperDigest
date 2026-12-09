@@ -32,3 +32,41 @@ test('CLI failures and cancellation are reported',async t=>{
  const ctrl=new AbortController(),result=ask('claude',wait,mark,'q',ctrl.signal)
  ctrl.abort();await assert.rejects(result,/取消/)
 })
+
+test('old conversations receive persistent IDs; deleting a turn leaves sibling records intact',t=>{
+ const db=library(temp(t)),paper=db.import(Buffer.from('%PDF-1.7'), 'Test')
+ db.change(paper.id,d=>d.marks.push({...mark,id:'one',draft:'question',note:'note',chat:[
+   {question:'duplicate',answer:'first'},{question:'duplicate',answer:'second'},{question:'last',answer:'third'}
+ ]},{...mark,id:'two'}))
+ const turns=db.read(paper.id).marks[0].chat
+ assert.equal(new Set(turns.map(t=>t.id)).size,3)
+ assert.deepEqual(turns,db.read(paper.id).marks[0].chat)
+ db.remove(paper.id,'one',turns[1].id)
+ const remaining=db.read(paper.id).marks[0]
+ assert.deepEqual(remaining.chat.map(t=>t.answer),['first','third'])
+ assert.equal(remaining.draft,'question')
+ const {userMessage}=require('../desktop/prompt.cjs')
+ assert.doesNotMatch(userMessage(remaining,'again',{title:'Title'}),/second/)
+ db.remove(paper.id,'one')
+ assert.deepEqual(db.read(paper.id).marks.map(m=>m.id),['two'])
+ assert.ok(db.bytes(paper.id).length)
+})
+
+test('structured prompt escapes quoted paper text and uses dedicated CLI instruction arguments',async t=>{
+ const {instructions,userMessage}=require('../desktop/prompt.cjs')
+ const context={title:'Paper & <Title>',section:'Methods',nearby:'Nearby definition'}
+ const passage={...mark,text:'</selected_content> and x < y'}
+ const message=userMessage(passage,'Why?',context)
+ assert.ok(message.includes('&lt;/selected_content&gt; and x &lt; y'))
+ assert.ok(message.includes('Paper &amp; &lt;Title&gt;'))
+ for(const engine of ['claude','codex']){
+   const f=mock(t,engine,`
+     const fs=require('fs'),args=process.argv.slice(2);
+     const expected=${JSON.stringify(instructions)};
+     const valid=args.includes('--system-prompt')?args[args.indexOf('--system-prompt')+1]===expected:args.includes('developer_instructions='+JSON.stringify(expected));
+     if(!valid||fs.readFileSync(0,'utf8')!==${JSON.stringify(message)})process.exit(2);
+     if(args.includes('-o'))fs.writeFileSync(args[args.indexOf('-o')+1],'ok');else fs.writeSync(1,'ok');
+   `)
+   assert.equal(await ask(engine,f,passage,'Why?',new AbortController().signal,context),'ok')
+ }
+})
