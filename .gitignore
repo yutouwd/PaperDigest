@@ -11,3 +11,6 @@ release/
 core
 core.*
 !test/core.test.cjs
+
+# Local Git metadata when .git is mounted read-only
+/.git-local/
