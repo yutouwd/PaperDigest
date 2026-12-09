@@ -39,6 +39,19 @@ else app.whenReady().then(()=>{
     return status()
   })
   handle('list',db.list)
+  handle('editPaper',db.edit)
+  handle('enrichPaper',db.enrich)
+  let nextLookup=0
+  handle('arxivEntry',async input=>{
+    const id=arxivId(input)
+    const start=Math.max(Date.now(),nextLookup)
+    nextLookup=start+3100
+    if(start>Date.now())await new Promise(resolve=>setTimeout(resolve,start-Date.now()))
+    const url='https://export.arxiv.org/api/query?id_list='+encodeURIComponent(id)
+    const response=await net.fetch(url,{signal:AbortSignal.timeout(12000)})
+    if(!response.ok)throw Error('arXiv HTTP '+response.status)
+    return response.text()
+  })
   handle('local',async()=>{
     const {filePaths}=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'PDF',extensions:['pdf']}]})
     if(!filePaths[0]) return null
@@ -52,7 +65,7 @@ else app.whenReady().then(()=>{
     const chunks=[]
     let total=0
     for await(const chunk of res.body){total+=chunk.length;if(total>maxBytes) throw Error('PDF 超过 200 MB');chunks.push(chunk)}
-    return db.import(Buffer.concat(chunks),'arXiv '+id)
+    return db.import(Buffer.concat(chunks),'arXiv '+id,id)
   })
   handle('open',id=>db.change(id,d=>d.opened=Date.now()))
   handle('bytes',db.bytes)

@@ -59,7 +59,6 @@ export async function contextFor(doc:PDFDocumentProxy|null,mark:Mark,title:strin
  const result={title,section:'',nearby:''}
  if(!doc||!mark.rects.length)return result
  const first=mark.rects[0],last=mark.rects[mark.rects.length-1]
- try{const {info}=await doc.getMetadata();const name=(info as {Title?:string}).Title?.trim();if(name)result.title=name}catch{}
  try{result.section=await sectionAt(doc,first)}catch{}
  const cache=new Map<number,Chunk[]>()
  async function chunks(n:number){

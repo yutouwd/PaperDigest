@@ -7,7 +7,7 @@ import type {Paper,Passage,Mark} from './types'
 import {useText} from './i18n'
 GlobalWorkerOptions.workerSrc=worker
 
-type Props={docRef:React.MutableRefObject<import('pdfjs-dist').PDFDocumentProxy|null>,paper:Paper,active:string,jump:{mark:Mark,seq:number}|null,onMark:(p:Passage,action:string)=>void,onError:(e:unknown)=>void}
+type Props={notesVisible:boolean,onToggleNotes:()=>void,docRef:React.MutableRefObject<import('pdfjs-dist').PDFDocumentProxy|null>,paper:Paper,active:string,jump:{mark:Mark,seq:number}|null,onMark:(p:Passage,action:string)=>void,onError:(e:unknown)=>void}
 export function Reader(props:Props){
  const t=useText()
  const {paper,jump}=props
@@ -94,5 +94,5 @@ export function Reader(props:Props){
    setMenu({p:{text,rects},x:Math.max(8,Math.min(innerWidth-265,b.left)),y:Math.max(8,Math.min(innerHeight-52,b.bottom+5))})
  }
  function scale(delta:number){const v=viewer.current;if(!v||!count)return;v.currentScale=Math.min(3,Math.max(.4,Math.round((zoom+delta)*10)/10));setZoom(v.currentScale);host.current?.dispatchEvent(new Event('scroll'))}
- return <section className="reading"><div className="toolbar"><button disabled={page<=1} onClick={()=>viewer.current!.currentPageNumber=page-1}>{t('上一页')}</button><span>{page} / {count||'…'}</span><button disabled={page>=count} onClick={()=>viewer.current!.currentPageNumber=page+1}>{t('下一页')}</button><b/><button aria-label={t('缩小')} onClick={()=>scale(-.2)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label={t('放大')} onClick={()=>scale(.2)}>＋</button></div>{scan&&<small>{t('本页缺少可选择的文本层')}</small>}<div className="canvas"><div className="scroll" ref={host} onMouseUp={select} onKeyUp={select}><div ref={pages} className="pdfViewer"/></div></div>{menu&&<div className="menu" style={{left:menu.x,top:menu.y}} onMouseDown={e=>e.preventDefault()}>{['高亮','写笔记','问 AI'].map(a=><button key={a} onClick={()=>{props.onMark(menu.p,a);setMenu(null);window.getSelection()?.removeAllRanges()}}>{t(a)}</button>)}</div>}</section>
+ return <section className="reading"><div className="toolbar"><button disabled={page<=1} onClick={()=>viewer.current!.currentPageNumber=page-1}>{t('上一页')}</button><span>{page} / {count||'…'}</span><button disabled={page>=count} onClick={()=>viewer.current!.currentPageNumber=page+1}>{t('下一页')}</button><b/><button aria-label={t('缩小')} onClick={()=>scale(-.2)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label={t('放大')} onClick={()=>scale(.2)}>＋</button><b/><button type="button" aria-expanded={props.notesVisible} aria-controls="reading-notes" onClick={props.onToggleNotes}>{t(props.notesVisible?'隐藏笔记':'显示笔记')}</button></div>{scan&&<small>{t('本页缺少可选择的文本层')}</small>}<div className="canvas"><div className="scroll" ref={host} onMouseUp={select} onKeyUp={select}><div ref={pages} className="pdfViewer"/></div></div>{menu&&<div className="menu" style={{left:menu.x,top:menu.y}} onMouseDown={e=>e.preventDefault()}>{['高亮','写笔记','问 AI'].map(a=><button key={a} onClick={()=>{props.onMark(menu.p,a);setMenu(null);window.getSelection()?.removeAllRanges()}}>{t(a)}</button>)}</div>}</section>
 }
