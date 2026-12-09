@@ -85,7 +85,11 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
    }catch(e){fail(e)}
  }
  const deletion=t(target?.tid?'删除这轮问答':'删除整条记录')
- return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<div className="header-actions"><button type="button" onClick={()=>setNight(value=>!value)} title={t(night?'切换到日间模式':'切换到夜间模式')}>{t(night?'日间模式':'夜间模式')}</button><button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></div></header>
+ const themeLabel=t(night?'切换到日间模式':'切换到夜间模式')
+ return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<div className="header-actions"><button type="button" onClick={()=>setNight(value=>!value)} className="theme-toggle" aria-label={themeLabel} title={themeLabel}>
+ <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+   {night?<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>:<path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.7 8.7 0 1 0 20.5 14Z"/>}
+ </svg></button><button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></div></header>
  {settings&&<section className="config"><label>界面语言 / Language <select value={lang} onChange={e=>setLanguage(e.target.value as 'en'|'zh')}><option value="zh">简体中文</option><option value="en">English</option></select></label>
  <h2>{t('本机 AI 工具')}</h2>{(['codex','claude'] as const).map(e=><div key={e}><b>{e}</b><code>{paths[e]||t('未检测到')}</code><button onClick={()=>api.configure(e,lang).then(setPaths).catch(fail)}>{t('选择程序')}</button></div>)}
  <h2>{t('资料库位置')}</h2><div><code>{location}</code><button onClick={()=>api.openLibrary().catch(fail)}>{t('打开资料库文件夹')}</button></div><button onClick={()=>setSettings(false)}>{t('完成')}</button></section>}

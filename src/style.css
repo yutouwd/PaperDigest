@@ -47,3 +47,5 @@ color-scheme:dark;
   :root[data-theme="dark"] .marks i { background:#f6d55955;mix-blend-mode:screen }
   :root[data-theme="dark"] .marks .active { background:#ffd45280 }
 }
+
+.theme-toggle{display:grid;place-items:center;width:36px;padding:0}
