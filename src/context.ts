@@ -2,6 +2,26 @@ import type {PDFDocumentProxy} from 'pdfjs-dist'
 import type {Box,Context,Mark} from './types'
 
 type Chunk={text:string,x:number,y:number,w:number,h:number}
+// Some PDFs alternate left and right column lines in their content stream.
+// Reorder only bands with a clear central gutter and overlapping columns.
+function readingOrder(items:Chunk[],middle:number){
+ const result:Chunk[]=[],band:Chunk[]=[]
+ function flush(){
+   const left=band.filter(i=>i.x+i.w<=middle)
+   const right=band.filter(i=>i.x>=middle)
+   const overlaps=left.some(a=>right.some(b=>Math.abs(a.y-b.y)<Math.max(a.h,b.h)*1.5))
+   const lines=(column:Chunk[])=>column.sort((a,b)=>Math.abs(a.y-b.y)<2?a.x-b.x:b.y-a.y)
+   if(left.length>=2&&right.length>=2&&overlaps)result.push(...lines(left),...lines(right))
+   else result.push(...band)
+   band.length=0
+ }
+ for(const item of items){
+   if(item.x<middle&&item.x+item.w>middle){flush();result.push(item)}
+   else band.push(item)
+ }
+ flush()
+ return result
+}
 function anchor(chunks:Chunk[],box:Box,end:boolean){
  const x=(box.x1+box.x2)/2,y=(box.y1+box.y2)/2
  let best=-1,score=Infinity
@@ -46,7 +66,8 @@ export async function contextFor(doc:PDFDocumentProxy|null,mark:Mark,title:strin
    if(!cache.has(n)){
      const page=await doc!.getPage(n)
      const content=await page.getTextContent()
-     cache.set(n,content.items.flatMap(item=>'str' in item?[{text:item.str+(item.hasEOL?'\n':' '),x:item.transform[4],y:item.transform[5],w:item.width,h:Math.max(item.height,1)}]:[]))
+     const items=content.items.flatMap(item=>'str' in item&&item.str.trim()?[{text:item.str+(item.hasEOL?'\n':' '),x:item.transform[4],y:item.transform[5],w:item.width,h:Math.max(item.height,1)}]:[])
+     cache.set(n,readingOrder(items,(page.view[0]+page.view[2])/2))
    }
    return cache.get(n)!
  }
