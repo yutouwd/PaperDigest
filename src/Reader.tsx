@@ -4,10 +4,12 @@ import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import {PDFViewer,EventBus,PDFLinkService} from 'pdfjs-dist/web/pdf_viewer.mjs'
 import 'pdfjs-dist/web/pdf_viewer.css'
 import type {Paper,Passage,Mark} from './types'
+import {useText} from './i18n'
 GlobalWorkerOptions.workerSrc=worker
 
-type Props={paper:Paper,active:string,jump:{mark:Mark,seq:number}|null,onMark:(p:Passage,action:string)=>void,onError:(e:unknown)=>void}
+type Props={docRef:React.MutableRefObject<import('pdfjs-dist').PDFDocumentProxy|null>,paper:Paper,active:string,jump:{mark:Mark,seq:number}|null,onMark:(p:Passage,action:string)=>void,onError:(e:unknown)=>void}
 export function Reader(props:Props){
+ const t=useText()
  const {paper,jump}=props
  const host=useRef<HTMLDivElement>(null), pages=useRef<HTMLDivElement>(null)
  const viewer=useRef<PDFViewer|null>(null),latest=useRef(props)
@@ -52,9 +54,9 @@ export function Reader(props:Props){
      const data=await window.digest.bytes(paper.id);if(disposed)return
      task=getDocument({data:new Uint8Array(data),isEvalSupported:false,cMapUrl:'digest://reader/cmaps/',cMapPacked:true,standardFontDataUrl:'digest://reader/standard_fonts/'})
      const doc=await task.promise;if(disposed)return
-     setCount(doc.numPages);links.setDocument(doc);v.setDocument(doc)
+     props.docRef.current=doc;setCount(doc.numPages);links.setDocument(doc);v.setDocument(doc)
    })().catch(e=>{if(!disposed)latest.current.onError(e)})
-   return()=>{save();disposed=true;clearTimeout(timer);container.removeEventListener('scroll',scroll);window.removeEventListener('beforeunload',save);v.cleanup();viewer.current=null;void task?.destroy()}
+   return()=>{props.docRef.current=null;save();disposed=true;clearTimeout(timer);container.removeEventListener('scroll',scroll);window.removeEventListener('beforeunload',save);v.cleanup();viewer.current=null;void task?.destroy()}
  },[paper.id])
  useEffect(paint,[paper.marks,props.active])
  useEffect(()=>{
@@ -92,5 +94,5 @@ export function Reader(props:Props){
    setMenu({p:{text,rects},x:Math.max(8,Math.min(innerWidth-265,b.left)),y:Math.max(8,Math.min(innerHeight-52,b.bottom+5))})
  }
  function scale(delta:number){const v=viewer.current;if(!v||!count)return;v.currentScale=Math.min(3,Math.max(.4,Math.round((zoom+delta)*10)/10));setZoom(v.currentScale);host.current?.dispatchEvent(new Event('scroll'))}
- return <section className="reading"><div className="toolbar"><button disabled={page<=1} onClick={()=>viewer.current!.currentPageNumber=page-1}>上一页</button><span>{page} / {count||'…'}</span><button disabled={page>=count} onClick={()=>viewer.current!.currentPageNumber=page+1}>下一页</button><b/><button aria-label="缩小" onClick={()=>scale(-.2)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label="放大" onClick={()=>scale(.2)}>＋</button></div>{scan&&<small>本页缺少可选择的文本层</small>}<div className="canvas"><div className="scroll" ref={host} onMouseUp={select} onKeyUp={select}><div ref={pages} className="pdfViewer"/></div></div>{menu&&<div className="menu" style={{left:menu.x,top:menu.y}} onMouseDown={e=>e.preventDefault()}>{['高亮','写笔记','Explain here'].map(a=><button key={a} onClick={()=>{props.onMark(menu.p,a);setMenu(null);window.getSelection()?.removeAllRanges()}}>{a}</button>)}</div>}</section>
+ return <section className="reading"><div className="toolbar"><button disabled={page<=1} onClick={()=>viewer.current!.currentPageNumber=page-1}>{t('上一页')}</button><span>{page} / {count||'…'}</span><button disabled={page>=count} onClick={()=>viewer.current!.currentPageNumber=page+1}>{t('下一页')}</button><b/><button aria-label={t('缩小')} onClick={()=>scale(-.2)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label={t('放大')} onClick={()=>scale(.2)}>＋</button></div>{scan&&<small>{t('本页缺少可选择的文本层')}</small>}<div className="canvas"><div className="scroll" ref={host} onMouseUp={select} onKeyUp={select}><div ref={pages} className="pdfViewer"/></div></div>{menu&&<div className="menu" style={{left:menu.x,top:menu.y}} onMouseDown={e=>e.preventDefault()}>{['高亮','写笔记','问 AI'].map(a=><button key={a} onClick={()=>{props.onMark(menu.p,a);setMenu(null);window.getSelection()?.removeAllRanges()}}>{t(a)}</button>)}</div>}</section>
 }

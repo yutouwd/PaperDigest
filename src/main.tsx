@@ -1,45 +1,102 @@
-import {useEffect,useRef,useState} from 'react'
+import {useContext,useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
+import type {PDFDocumentProxy} from 'pdfjs-dist'
 import {Reader} from './Reader'
+import {Locale,useText} from './i18n'
+import {contextFor} from './context'
 import type {Engine,Mark,Paper,Passage,Summary} from './types'
 import './style.css'
+
 const api=window.digest
-const explain='请解释这段文字，包括关键概念和作者想表达的意思。'
-function App(){
+type Target={mid:string,tid?:string,excerpt:string,x:number,y:number,confirm:boolean}
+function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
+ const lang=useContext(Locale),t=useText()
  const [recent,setRecent]=useState<Summary[]>([]),[paper,setPaper]=useState<Paper|null>(null)
  const [active,setActive]=useState(''),[jump,setJump]=useState<{mark:Mark,seq:number}|null>(null)
  const [source,setSource]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[asking,setAsking]=useState(false)
  const [engine,setEngine]=useState<Engine>('codex'),[paths,setPaths]=useState({codex:'',claude:''}),[settings,setSettings]=useState(false)
- const [question,setQuestion]=useState(''),[note,setNote]=useState(''),noteRef=useRef<HTMLTextAreaElement>(null)
+ const [location,setLocation]=useState(''),[target,setTarget]=useState<Target|null>(null)
+ const noteRef=useRef<HTMLTextAreaElement>(null),questionRef=useRef<HTMLTextAreaElement>(null),doc=useRef<PDFDocumentProxy|null>(null)
+ const pending=useRef<AbortController|null>(null)
  const mark=paper?.marks.find(m=>m.id===active)
  function fail(e:unknown){setError(String(e instanceof Error?e.message:e).replace(/^Error invoking remote method '[^']+': Error: /,''))}
- useEffect(()=>{api.list().then(setRecent).catch(fail);api.status().then(s=>{setPaths(s);if(!s.codex&&s.claude)setEngine('claude')}).catch(fail)},[])
- function update(id:string,m:Mark){setPaper(p=>p?.id===id?{...p,marks:p.marks.some(x=>x.id===m.id)?p.marks.map(x=>x.id===m.id?m:x):[...p.marks,m]}:p)}
- function choose(m:Mark){setActive(m.id);setNote(m.note);setQuestion(m.draft)}
- async function open(load:()=>Promise<Paper|null>){setBusy(true);setError('')
-   try{const p=await load();if(p){setPaper(p);setActive('');setJump(null);setQuestion('');setSource('');setRecent(await api.list())}}catch(e){fail(e)}finally{setBusy(false)}
+ useEffect(()=>{
+   api.list().then(setRecent).catch(fail)
+   api.libraryPath().then(setLocation).catch(fail)
+   api.status().then(s=>{setPaths(s);if(!s.codex&&s.claude)setEngine('claude')}).catch(fail)
+ },[])
+ useEffect(()=>{
+   if(!target)return
+   const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setTarget(null)}
+   window.addEventListener('keydown',escape)
+   return ()=>window.removeEventListener('keydown',escape)
+ },[target])
+ function patch(id:string,mid:string,change:Partial<Mark>){
+   setPaper(p=>p?.id===id?{...p,marks:p.marks.map(m=>m.id===mid?{...m,...change}:m)}:p)
  }
- async function ask(id:string,m:Mark,q:string){
-   setQuestion(q);setError('');setAsking(true)
-   try{update(id,await api.ask(id,m.id,engine,q));setQuestion('')}catch(e){fail(e);update(id,{...m,draft:q})}finally{setAsking(false)}
+ async function open(load:()=>Promise<Paper|null>){
+   setBusy(true);setError('')
+   try{const p=await load();if(p){setPaper(p);setActive('');setJump(null);setSource('');setRecent(await api.list())}}catch(e){fail(e)}finally{setBusy(false)}
+ }
+ async function send(){
+   if(!paper||!mark||!mark.draft.trim()||pending.current)return
+   const ctrl=new AbortController()
+   pending.current=ctrl;setError('');setAsking(true)
+   try{
+     const context=await contextFor(doc.current,mark,paper.title)
+     if(ctrl.signal.aborted)return
+     const saved=await api.ask(paper.id,mark.id,engine,mark.draft.trim(),context)
+     patch(paper.id,mark.id,{draft:'',chat:saved.chat})
+   }catch(e){fail(e)}finally{pending.current=null;setAsking(false)}
+ }
+ function edit(field:'note'|'draft',value:string){
+   if(!paper||!mark)return
+   patch(paper.id,mark.id,{[field]:value})
+   api[field](paper.id,mark.id,value).catch(fail)
  }
  async function add(p:Passage,action:string){
    if(!paper||asking)return
    try{
-     const m=await api.mark(paper.id,p);update(paper.id,m);choose(m)
-     if(action==='写笔记')requestAnimationFrame(()=>noteRef.current?.focus())
-     if(action==='Explain here')await ask(paper.id,m,explain)
+     const same=action==='问 AI'?paper.marks.find(m=>m.text===p.text&&JSON.stringify(m.rects)===JSON.stringify(p.rects)):undefined
+     const initial=action==='问 AI'?t('请解释这段内容。'):''
+     const m=same||await api.mark(paper.id,p,initial)
+     if(!same)setPaper(previous=>previous?.id===paper.id?{...previous,marks:[...previous.marks,m]}:previous)
+     else if(!same.draft){await api.draft(paper.id,m.id,initial);patch(paper.id,m.id,{draft:initial})}
+     setActive(m.id)
+     requestAnimationFrame(()=>{if(action==='写笔记')noteRef.current?.focus();if(action==='问 AI'){questionRef.current?.focus();questionRef.current?.select()}})
    }catch(e){fail(e)}
  }
- return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<button className="settings" onClick={()=>setSettings(!settings)}>CLI 设置</button></header>
- {settings&&<section className="config"><h2>本机 AI 工具</h2>{(['codex','claude'] as const).map(e=><div key={e}><b>{e}</b><code>{paths[e]||'未检测到'}</code><button onClick={()=>api.configure(e).then(setPaths).catch(fail)}>选择程序</button></div>)}<button onClick={()=>setSettings(false)}>完成</button></section>}
- {error&&<div role="alert">{error}<button onClick={()=>setError('')}>关闭</button></div>}
- {!paper?<main className="library"><h1>论文资料库</h1><div className="imports"><section><h2>本地 PDF</h2><button className="primary" disabled={busy} onClick={()=>open(api.local)}>选择 PDF 文件</button></section><form onSubmit={e=>{e.preventDefault();open(()=>api.arxiv(source))}}><h2>从 arXiv 导入</h2><div><input aria-label="arXiv 编号或链接" placeholder="论文编号或 arXiv 链接" value={source} onChange={e=>setSource(e.target.value)}/><button disabled={busy||!source.trim()}>导入</button></div></form></div>{busy&&<p role="status">正在导入论文…</p>}<h2>最近阅读</h2>{recent.length?recent.map(p=><button className="row" key={p.id} disabled={busy} onClick={()=>open(()=>api.open(p.id))}><span>{p.title}</span><time>{new Date(p.opened).toLocaleDateString()}</time></button>):<p className="muted">导入第一篇论文后，可以在这里继续阅读。</p>}</main>:
- <main className="workspace"><Reader key={paper.id} paper={paper} active={active} jump={jump} onMark={add} onError={fail}/><aside><h2>阅读笔记 <small>{paper.marks.length}</small></h2>
- {paper.marks.length===0&&<p className="muted">选中原文，即可高亮、写笔记或询问 AI。</p>}
- <div className="passages">{paper.marks.map(m=><button key={m.id} disabled={asking} className={m.id===active?'selected':''} onClick={()=>{choose(m);setJump({mark:m,seq:Date.now()})}}><small>第 {m.rects[0].page} 页</small><span>{m.text}</span></button>)}</div>
- {mark&&<><blockquote>{mark.text}</blockquote><label>笔记<textarea ref={noteRef} value={note} disabled={asking} onChange={e=>setNote(e.target.value)} onBlur={()=>{if(note!==mark.note)api.note(paper.id,mark.id,note).then(m=>update(paper.id,m)).catch(fail)}} placeholder="写下你的理解…"/></label><div className="askhead"><h2>选段问答</h2><select aria-label="AI 工具" value={engine} disabled={asking} onChange={e=>setEngine(e.target.value as Engine)}><option value="codex">Codex</option><option value="claude">Claude Code</option></select></div>
- {mark.chat.map((t,i)=><article key={i}><b>{t.question}</b><small>{t.engine}</small><p>{t.answer}</p></article>)}
- <textarea aria-label="问题" placeholder="针对这段原文提问…" disabled={asking} value={question} onChange={e=>setQuestion(e.target.value)}/>{asking?<div role="status">正在生成… <button onClick={()=>api.cancel().catch(fail)}>取消</button></div>:<button className="primary" onClick={()=>ask(paper.id,mark,question.trim()||explain)}>{question.trim()?'发送问题':'Explain here'}</button>}</>}</aside></main>}</>
+ function menu(e:React.MouseEvent,mid:string,excerpt:string,tid?:string){
+   e.preventDefault()
+   if(!asking)setTarget({mid,tid,excerpt,x:Math.min(e.clientX,innerWidth-210),y:Math.min(e.clientY,innerHeight-62),confirm:false})
+ }
+ async function remove(){
+   if(!target||!paper)return
+   try{
+     const saved=await api.remove(paper.id,target.mid,target.tid)
+     setPaper(saved)
+     if(!target.tid&&active===target.mid){setActive('');setJump(null)}
+     setTarget(null)
+   }catch(e){fail(e)}
+ }
+ const deletion=t(target?.tid?'删除这轮问答':'删除整条记录')
+ return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></header>
+ {settings&&<section className="config"><label>界面语言 / Language <select value={lang} onChange={e=>setLanguage(e.target.value as 'en'|'zh')}><option value="zh">简体中文</option><option value="en">English</option></select></label>
+ <h2>{t('本机 AI 工具')}</h2>{(['codex','claude'] as const).map(e=><div key={e}><b>{e}</b><code>{paths[e]||t('未检测到')}</code><button onClick={()=>api.configure(e,lang).then(setPaths).catch(fail)}>{t('选择程序')}</button></div>)}
+ <h2>{t('资料库位置')}</h2><div><code>{location}</code><button onClick={()=>api.openLibrary().catch(fail)}>{t('打开资料库文件夹')}</button></div><button onClick={()=>setSettings(false)}>{t('完成')}</button></section>}
+ {error&&<div role="alert">{t(error)}<button onClick={()=>setError('')}>{t('关闭')}</button></div>}
+ {!paper?<main className="library"><h1>{t('论文资料库')}</h1><div className="imports"><section><h2>{t('本地 PDF')}</h2><button className="primary" disabled={busy} onClick={()=>open(api.local)}>{t('选择 PDF 文件')}</button></section><form onSubmit={e=>{e.preventDefault();open(()=>api.arxiv(source))}}><h2>{t('从 arXiv 导入')}</h2><div><input aria-label={t('论文编号或 arXiv 链接')} placeholder={t('论文编号或 arXiv 链接')} value={source} onChange={e=>setSource(e.target.value)}/><button disabled={busy||!source.trim()}>{t('导入')}</button></div></form></div>{busy&&<p role="status">{t('正在导入论文…')}</p>}<h2>{t('最近阅读')}</h2>{recent.length?recent.map(p=><button className="row" key={p.id} disabled={busy} onClick={()=>open(()=>api.open(p.id))}><span>{p.title}</span><time>{new Date(p.opened).toLocaleDateString(lang)}</time></button>):<p className="muted">{t('导入第一篇论文后，可以在这里继续阅读。')}</p>}</main>:
+ <main className="workspace"><Reader key={paper.id} docRef={doc} paper={paper} active={active} jump={jump} onMark={add} onError={fail}/><aside><h2>{t('阅读笔记')} <small>{paper.marks.length}</small></h2>
+ {!paper.marks.length&&<p className="muted">{t('选中原文，即可高亮、写笔记或询问 AI。')}</p>}
+ <div className="passages">{paper.marks.map(m=><button key={m.id} disabled={asking} className={m.id===active?'selected':''} onContextMenu={e=>menu(e,m.id,m.text)} onClick={()=>{setActive(m.id);setJump({mark:m,seq:Date.now()})}}><small>{lang==='en'?'Page '+m.rects[0].page:'第 '+m.rects[0].page+' 页'}</small><span>{m.text}</span></button>)}</div>
+ {mark&&<><blockquote>{mark.text}</blockquote><label>{t('笔记')}<textarea ref={noteRef} value={mark.note} disabled={asking} onChange={e=>edit('note',e.target.value)} placeholder={t('写下你的理解…')}/></label><div className="askhead"><h2>{t('选段问答')}</h2><select aria-label={t('AI 工具')} value={engine} disabled={asking} onChange={e=>setEngine(e.target.value as Engine)}><option value="codex">Codex</option><option value="claude">Claude Code</option></select></div>
+ {mark.chat.map(turn=><article key={turn.id} onContextMenu={e=>menu(e,mark.id,turn.question,turn.id)}><b>{turn.question}</b><small>{turn.engine}</small><p>{turn.answer}</p></article>)}
+ <textarea ref={questionRef} aria-label={t('问题')} placeholder={t('针对这段原文提问…')} disabled={asking} value={mark.draft} onChange={e=>edit('draft',e.target.value)}/>{asking?<div role="status">{t('正在生成…')} <button onClick={()=>{pending.current?.abort();api.cancel().catch(fail)}}>{t('取消')}</button></div>:<button disabled={!mark.draft.trim()} className="primary" onClick={send}>{t('发送问题')}</button>}</>}</aside></main>}
+ {target&&<div className={'interaction '+(target.confirm?'modal':'')} onMouseDown={e=>{if(e.target===e.currentTarget)setTarget(null)}}>{target.confirm?<section role="alertdialog" aria-label={deletion}><h2>{deletion}?</h2><blockquote>{target.excerpt.slice(0,160)}</blockquote>{!target.tid&&<p>{t('将同时移除高亮、笔记、草稿及全部问答。')}</p>}<button autoFocus onClick={()=>setTarget(null)}>{t('取消')}</button> <button onClick={remove}>{t('删除')}</button></section>:<button autoFocus className="deleteAction" style={{left:target.x,top:target.y}} onClick={()=>setTarget({...target,confirm:true})}>{deletion}</button>}</div>}</>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+function Root(){
+ const [lang,setLang]=useState<'zh'|'en'>(()=>localStorage.getItem('language')==='en'?'en':'zh')
+ useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-CN':'en';localStorage.setItem('language',lang)},[lang])
+ return <Locale.Provider value={lang}><App setLanguage={setLang}/></Locale.Provider>
+}
+createRoot(document.getElementById('root')!).render(<Root/>)
