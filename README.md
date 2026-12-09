@@ -38,7 +38,3 @@ PDF 副本与每篇论文的 JSON 记录位于 Electron 用户数据目录下的
 ## 验证
 
 `npm test` 验证 arXiv 解析、数据持久化、CLI 请求构造、回复、失败和取消。测试只使用 Node.js 内置模块。桌面验收应另行打开真实双栏 PDF，检查跨行选择、缩放定位、关闭后恢复，以及已登录 CLI 的实际回答。
-
-## 接入交付的 Git 历史
-
-若项目目录包含 `paper-digest-history.bundle` 且尚无 Git 历史，在本机运行 `bash scripts/attach-history.sh`。该脚本连接基线和后续提交，保留工作目录中的文件。执行后可用 `git log --oneline` 查看版本。
