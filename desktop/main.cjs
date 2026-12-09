@@ -88,7 +88,7 @@ else app.whenReady().then(()=>{
     }finally{job=null}
   })
   handle('cancel',()=>job?.abort())
-  win=new BrowserWindow({width:1380,height:900,minWidth:840,minHeight:580,backgroundColor:'#f7f7f2',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
+  win=new BrowserWindow({width:1380,height:900,minWidth:840,minHeight:580,backgroundColor:'#202022',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false}})
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',e=>e.preventDefault())
   win.on('closed',()=>job?.abort())

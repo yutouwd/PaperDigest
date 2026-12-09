@@ -11,7 +11,7 @@ const api=window.digest
 type Target={mid:string,tid?:string,excerpt:string,x:number,y:number,confirm:boolean}
 function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  const lang=useContext(Locale),t=useText()
- const [night,setNight]=useState(()=>localStorage.getItem('theme')==='dark')
+ const [night,setNight]=useState(()=>localStorage.getItem('theme')!=='light')
  useLayoutEffect(()=>{
    document.documentElement.dataset.theme=night?'dark':'light'
    localStorage.setItem('theme',night?'dark':'light')
