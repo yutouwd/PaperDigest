@@ -1,6 +1,7 @@
 import {createContext,useContext} from 'react'
 export const Locale=createContext<'zh'|'en'>('zh')
 const labels:Record<string,string>={
+ '切换到日间模式':'Switch to day mode','切换到夜间模式':'Switch to night mode','日间模式':'Day mode','夜间模式':'Night mode',
  '设置':'Settings','本机 AI 工具':'Local AI tools','未检测到':'Not found','选择程序':'Choose executable','完成':'Done','关闭':'Close',
  '论文资料库':'Paper library','本地 PDF':'Local PDF','选择 PDF 文件':'Open PDF','从 arXiv 导入':'Import from arXiv','论文编号或 arXiv 链接':'Paper ID or arXiv link','导入':'Import','正在导入论文…':'Opening paper…','最近阅读':'Recent papers','导入第一篇论文后，可以在这里继续阅读。':'Import a paper to start reading.',
  '阅读笔记':'Reading notes','选中原文，即可高亮、写笔记或询问 AI。':'Select text to highlight it, add a note, or ask AI.','笔记':'Note','写下你的理解…':'Write a note…','选段问答':'Passage Q&A','AI 工具':'AI provider','问题':'Question','针对这段原文提问…':'Ask about this passage…','正在生成…':'Generating…','取消':'Cancel','发送问题':'Send question','高亮':'Highlight','写笔记':'Add note','问 AI':'Ask AI','请解释这段内容。':'Explain here.',

@@ -1,4 +1,4 @@
-import {useContext,useEffect,useRef,useState} from 'react'
+import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {PDFDocumentProxy} from 'pdfjs-dist'
 import {Reader} from './Reader'
@@ -11,6 +11,11 @@ const api=window.digest
 type Target={mid:string,tid?:string,excerpt:string,x:number,y:number,confirm:boolean}
 function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  const lang=useContext(Locale),t=useText()
+ const [night,setNight]=useState(()=>localStorage.getItem('theme')==='dark')
+ useLayoutEffect(()=>{
+   document.documentElement.dataset.theme=night?'dark':'light'
+   localStorage.setItem('theme',night?'dark':'light')
+ },[night])
  const [recent,setRecent]=useState<Summary[]>([]),[paper,setPaper]=useState<Paper|null>(null)
  const [active,setActive]=useState(''),[jump,setJump]=useState<{mark:Mark,seq:number}|null>(null)
  const [source,setSource]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[asking,setAsking]=useState(false)
@@ -80,7 +85,7 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
    }catch(e){fail(e)}
  }
  const deletion=t(target?.tid?'删除这轮问答':'删除整条记录')
- return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></header>
+ return <><header><button className="brand" disabled={asking||busy} onClick={()=>{setPaper(null);setError('');api.list().then(setRecent).catch(fail)}}><em>¶</em> Paper Digest</button>{paper&&<strong>{paper.title}</strong>}<div className="header-actions"><button type="button" onClick={()=>setNight(value=>!value)} title={t(night?'切换到日间模式':'切换到夜间模式')}>{t(night?'日间模式':'夜间模式')}</button><button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></div></header>
  {settings&&<section className="config"><label>界面语言 / Language <select value={lang} onChange={e=>setLanguage(e.target.value as 'en'|'zh')}><option value="zh">简体中文</option><option value="en">English</option></select></label>
  <h2>{t('本机 AI 工具')}</h2>{(['codex','claude'] as const).map(e=><div key={e}><b>{e}</b><code>{paths[e]||t('未检测到')}</code><button onClick={()=>api.configure(e,lang).then(setPaths).catch(fail)}>{t('选择程序')}</button></div>)}
  <h2>{t('资料库位置')}</h2><div><code>{location}</code><button onClick={()=>api.openLibrary().catch(fail)}>{t('打开资料库文件夹')}</button></div><button onClick={()=>setSettings(false)}>{t('完成')}</button></section>}
