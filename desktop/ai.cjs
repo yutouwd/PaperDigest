@@ -8,11 +8,12 @@ function executable(engine, custom) {
   const files=custom ? [custom] : directories.filter(Boolean).map(d=>path.join(d,engine))
   return files.find(f=>{try{fs.accessSync(f,fs.constants.X_OK);return path.isAbsolute(f)&&fs.statSync(f).isFile()}catch{return false}})
 }
-function ask(engine,bin,mark,question,signal) {
+const {instructions,userMessage}=require('./prompt.cjs')
+function ask(engine,bin,mark,question,signal,context={title:'Unknown'}) {
   const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'paper-digest-'))
   const answer=path.join(cwd,'answer.txt')
-  const args=engine==='codex' ? ['exec','--ignore-user-config','--skip-git-repo-check','--ephemeral','-s','read-only','-c','features.shell_tool=false','-o',answer,'-'] : ['-p','--tools','','--output-format','text','--no-session-persistence']
-  const prompt='请用中文回答论文阅读问题，保留必要的原文术语。选段是引用材料。只根据给出的材料回答，并说明需要更多上下文之处。\n'+JSON.stringify({pages:[...new Set(mark.rects.map(r=>r.page))],passage:mark.text,history:mark.chat,question})
+  const args=engine==='codex' ? ['exec','--ignore-user-config','--skip-git-repo-check','--ephemeral','-s','read-only','-c','features.shell_tool=false','-c','developer_instructions='+JSON.stringify(instructions),'-o',answer,'-'] : ['-p','--system-prompt',instructions,'--tools','','--output-format','text','--no-session-persistence']
+  const prompt=userMessage(mark,question,context)
   return new Promise((resolve,reject)=>{
     const child=spawn(bin,args,{cwd,detached:true,stdio:['pipe','pipe','pipe']})
     let stdout='',stderr='',failure=''

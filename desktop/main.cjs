@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain,dialog,protocol,net}=require('electron')
+const {app,BrowserWindow,ipcMain,dialog,protocol,net,shell}=require('electron')
 const fs=require('node:fs')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
@@ -27,9 +27,11 @@ else app.whenReady().then(()=>{
   })}
   function status(){return Object.fromEntries(['codex','claude'].map(e=>[e,executable(e,settings[e])||'']))}
   handle('status',status)
-  handle('configure',async engine=>{
+  handle('libraryPath',()=>path.join(root,'library'))
+  handle('openLibrary',async()=>{const error=await shell.openPath(path.join(root,'library'));if(error) throw Error(error)})
+  handle('configure',async (engine,lang)=>{
     executable(engine)
-    const {filePaths}=await dialog.showOpenDialog(win,{title:'选择 '+engine+' 可执行文件',properties:['openFile']})
+    const {filePaths}=await dialog.showOpenDialog(win,{title:lang==='en'?'Select '+engine+' executable':'选择 '+engine+' 可执行文件',properties:['openFile']})
     if(filePaths[0]){
       if(!executable(engine,filePaths[0])) throw Error('请选择可执行文件')
       settings[engine]=filePaths[0];atomic(settingsFile,JSON.stringify(settings))
@@ -57,8 +59,8 @@ else app.whenReady().then(()=>{
   handle('position',(id,pos)=>db.change(id,d=>{
     if(Number.isInteger(pos.page)&&pos.page>0&&Number.isFinite(pos.offset)&&pos.zoom>=0.4&&pos.zoom<=3) Object.assign(d,{page:pos.page,offset:pos.offset,zoom:pos.zoom})
   }).page)
-  handle('mark',(id,selection)=>{
-    const mark={id:randomUUID(),text:selection.text,rects:selection.rects,note:'',chat:[],draft:''}
+  handle('mark',(id,selection,draft='')=>{
+    const mark={id:randomUUID(),text:selection.text,rects:selection.rects,note:'',chat:[],draft}
     db.change(id,d=>d.marks.push(mark))
     return mark
   })
@@ -68,16 +70,21 @@ else app.whenReady().then(()=>{
     return mark
   }
   handle('note',(id,mid,note)=>edit(id,mid,m=>m.note=note))
-  handle('ask',async(id,mid,engine,q)=>{
+  handle('draft',(id,mid,value)=>{edit(id,mid,m=>m.draft=value)})
+  handle('remove',(id,mid,tid)=>{
+    if(job?.paper===id && job?.mark===mid) throw Error('已有问答正在进行')
+    return db.remove(id,mid,tid)
+  })
+  handle('ask',async(id,mid,engine,q,context)=>{
     if(job) throw Error('已有问答正在进行')
     if(!q.trim()) throw Error('请输入问题')
     const mark=edit(id,mid,m=>m.draft=q)
     const bin=executable(engine,settings[engine])
     if(!bin) throw Error('请先安装 '+engine+' 或指定可执行文件')
-    job=new AbortController()
+    job=Object.assign(new AbortController(),{paper:id,mark:mid})
     try{
-      const answer=await ask(engine,bin,mark,q,job.signal)
-      return edit(id,mid,m=>{m.chat.push({question:q,answer,engine});m.draft=''})
+      const answer=await ask(engine,bin,mark,q,job.signal,{...context,title:context?.title||db.read(id).title})
+      return edit(id,mid,m=>{m.chat.push({id:randomUUID(),question:q,answer,engine});m.draft=''})
     }finally{job=null}
   })
   handle('cancel',()=>job?.abort())
