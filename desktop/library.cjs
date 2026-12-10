@@ -19,8 +19,8 @@ function atomic(file, data) {
   const tmp = file+'.'+randomUUID()+'.tmp'
   try { fs.writeFileSync(tmp,data); fs.renameSync(tmp,file) } finally { fs.rmSync(tmp,{force:true}) }
 }
-function library(root) {
-  fs.mkdirSync(root,{recursive:true})
+function library(root,{create=true}={}) {
+  if(create)fs.mkdirSync(root,{recursive:true})
   function file(id, ext) {
     if (!/^[a-f0-9]{64}$/.test(id)) throw Error('论文编号无效')
     return path.join(root,id+ext)

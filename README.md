@@ -1,46 +1,52 @@
 # Paper Digest
 
-Linux 桌面论文阅读器。打开本地 PDF，或输入 arXiv 编号、摘要页、PDF 链接，导入后即可阅读。选择原文可以高亮、记笔记、点击「问 AI」后编辑问题，再点击「发送问题」。点击已保存的选段可返回原文。
+**English** · [简体中文](README.zh-CN.md)
 
-## 启动与打包
+Paper Digest is a Linux desktop reader for research papers. Open a local PDF or import a paper using its arXiv ID, abstract URL, or PDF URL. Press `Ctrl+F` to search the PDF. Select text to highlight it, take notes, or ask an AI a question. Click a saved passage to jump back to its location in the paper.
 
-构建需要 Linux、Node.js 20 或更新版本、npm，以及能下载 npm 包和 Electron 构建资源的网络。在项目目录运行：
+## Getting started
+
+Building the app requires Linux, Node.js 20 or newer, npm, and network access to download npm packages and Electron build tools. Run these commands from the project directory.
 
 ```sh
 npm install
 npm start
 ```
 
-在限制用户命名空间的 Ubuntu 上，`npm start` 会检查系统 Chrome 或 Chromium 的沙箱辅助程序。权限和接口版本匹配时，它会在本项目的 Electron 安装目录中链接该程序。此步骤无需 sudo。
+On Ubuntu systems that restrict user namespaces, the startup script checks for the Chrome or Chromium sandbox helper. If the permissions and API version match, it links the helper into the project's Electron installation. This runs without `sudo`.
 
-生成独立桌面应用：
+Build a standalone AppImage with the following command.
 
 ```sh
 npm run dist
 ```
 
-在 `release/` 中打开生成的 AppImage。如果系统文件管理器要求执行权限，先在文件属性中勾选允许执行。系统缺少 FUSE 时可通过 AppImage 的 `--appimage-extract-and-run` 选项启动。打包后阅读和记笔记无需启动开发服务。
+Open the AppImage in `release/`. If your file manager requires execute permission, enable it in the file properties. On systems without FUSE, launch the AppImage with `--appimage-extract-and-run`. The packaged app can open PDFs and save notes without a development server.
 
-首次启动默认使用暗灰色主题。「设置」左侧的月亮或太阳图标按钮切换界面和 PDF 页面的显示配色，重启后保留选择。
+The app starts in dark mode by default. Click the moon or sun icon next to **Settings** to switch the app and PDF display colors. Go to **Settings → Language** to choose English or Simplified Chinese. Both preferences are saved between sessions.
 
-右上角「设置」里的「界面语言 / Language」可切换简体中文或 English，重启后保留选择。
+## Paper library
 
-## 论文库
+The home screen lists your papers by most recent read by default and shows the date without the time. Click a title to resume reading. Click a star to rate the paper, or click the current rating again to clear it. Use **Edit details** to update the title, authors, and year, add or reuse tags, and write a note about the entire paper.
 
-首页列出全部论文，默认按最近阅读顺序排列，只显示日期。点击标题继续阅读；点击星星设置评分，再点当前星级即可清除。「编辑资料」可以修改标题、作者和年份，添加或复用标签，填写整篇备注。搜索覆盖标题、作者、备注和标签；年份、最低星级和多个标签可组合使用，所选标签须全部匹配。
+Search by title, author, tag, or paper note. You can combine filters for year, minimum rating, and tags. Papers must match all selected tags.
 
-首次打开旧资料库时会在后台逐篇整理资料。应用先尝试读取 PDF 内嵌信息，识别到论文自身的 arXiv 编号时按编号获取资料。arXiv 年份采用首次提交年份；缺少年份时可在「年份未知」中查找。获取失败时可以在「编辑资料」点击「重新获取」。手动编辑的字段会保留。已有 PDF、高亮、笔记和问答继续沿用原记录。
+When you first open an existing library, the app fills in paper details in the background. It reads embedded PDF metadata and looks up records when it can identify the paper's own arXiv ID. The year comes from the first arXiv submission when available. Use **Unknown year** to find papers with missing dates. If a lookup fails, use **Edit details → Refresh metadata** to retry. Manual edits take precedence over fetched details.
 
-## AI 问答
+## AI questions
 
-先在终端登录 Codex CLI 或 Claude Code。应用优先检测 PATH、`~/.local/bin` 和 `/usr/local/bin`；也可以在右上角「设置」中选择实际可执行文件。Codex 需要支持 `codex exec --ignore-user-config --ephemeral`，Claude 需要支持 `claude -p --tools ""`。回答使用对应工具的登录凭据和服务。
+Sign in to Codex CLI or Claude Code from a terminal. Paper Digest looks for the executables on `PATH`, in `~/.local/bin`, and in `/usr/local/bin`. You can also select an executable in **Settings**. Use a Codex version that supports `codex exec --ignore-user-config --ephemeral` or a Claude Code version that supports `claude -p --tools ""`. Requests use the chosen tool's account and service.
 
-点击「问 AI」会预填可修改的解释请求。发送时会附上论文标题、可定位的章节、选段、页码、附近各约 1,500 字符以及该选段保留的历史问答。模型按提问语言回答。生成过程中可以取消。失败后侧栏保留原问题，可更换工具再试。笔记和问题草稿随编辑保存。右键侧栏选段可删除整条记录；右键一轮问答可单独删除该问题及回答。两种操作都需要确认。
+Select a passage and click **Ask AI** to open a draft question. When you click **Send question**, the app includes the paper title, the section if available, the passage and page numbers, up to about 1,500 characters of context on each side, and the saved conversation for that passage. The AI is asked to answer in the question's language. You can cancel a request in progress. If it fails, your draft stays available so you can edit it or try another tool.
 
-## 本地数据
+The app saves notes and drafts as you edit them. Right-click a passage in the sidebar to delete its record, or right-click a conversation turn to delete that question and answer. Both actions ask for confirmation.
 
-PDF 副本与每篇论文的 JSON 记录位于 Electron 用户数据目录下的 `library/`。Linux 默认使用用户配置目录下的 `Paper Digest/`。在「设置」查看实际路径或点击「打开资料库文件夹」。备份时请复制整个资料库目录。CLI 临时目录只在问答期间使用。文件按内容去重，移动原始 PDF 后仍可阅读。单个文件上限为 200 MB。选段需要 PDF 自带文字层；图片扫描页可阅读。
+## Local data
 
-## 验证
+The default library folder is `Paper Digest/library/` under your Linux user configuration directory. It contains a PDF copy and a JSON record for each paper. In **Settings → Library location**, you can view, open, or change that folder. Choosing an empty folder copies the current library and keeps the source files. Choosing an existing Paper Digest library switches to that collection. The app restarts after the change.
 
-`npm test` 验证 arXiv 解析、数据持久化、CLI 请求构造、回复、失败和取消。测试只使用 Node.js 内置模块。桌面验收应另行打开真实双栏 PDF，检查跨行选择、缩放定位、关闭后恢复，以及已登录 CLI 的实际回答。
+Copy the entire library folder to back it up. PDFs are deduplicated by content, and you can move the original file after importing it. The file limit is 200 MB. Search and text selection require a PDF text layer. Image-only scans can still be read. The app uses a temporary folder for each CLI request.
+
+## Verification
+
+Run `npm test` to check arXiv ID parsing, persistence, CLI prompts and replies, failure handling, and cancellation. The tests use Node.js built-in modules. For a desktop check, open a two-column PDF and try selecting across lines, revisiting a selection after zooming, restoring your place after closing the app, and sending a question with a signed-in CLI.

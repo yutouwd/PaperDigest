@@ -22,6 +22,7 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  const [active,setActive]=useState(''),[jump,setJump]=useState<{mark:Mark,seq:number}|null>(null)
  const [source,setSource]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[asking,setAsking]=useState(false)
  const [engine,setEngine]=useState<Engine>('codex'),[paths,setPaths]=useState({codex:'',claude:''}),[settings,setSettings]=useState(false)
+ const [movingLibrary,setMovingLibrary]=useState(false)
  const [location,setLocation]=useState(''),[target,setTarget]=useState<Target|null>(null)
  const [notesVisible,setNotesVisible]=useState(()=>localStorage.getItem('notesVisible')!=='false')
  useEffect(()=>{localStorage.setItem('notesVisible',String(notesVisible))},[notesVisible])
@@ -56,6 +57,11 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  },[next?.id,next?.arxiv])
  function patch(id:string,mid:string,change:Partial<Mark>){
    setPaper(p=>p?.id===id?{...p,marks:p.marks.map(m=>m.id===mid?{...m,...change}:m)}:p)
+ }
+ async function chooseLibrary(){
+   setMovingLibrary(true)
+   setError('')
+   try{await api.chooseLibrary(lang)}catch(e){fail(e)}finally{setMovingLibrary(false)}
  }
  async function open(load:()=>Promise<Paper|null>){
    setBusy(true);setError('')
@@ -111,9 +117,15 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  </svg></button><button className="settings" onClick={()=>setSettings(!settings)}>{t('设置')}</button></div></header>
  {settings&&<section className="config"><label>界面语言 / Language <select value={lang} onChange={e=>setLanguage(e.target.value as 'en'|'zh')}><option value="zh">简体中文</option><option value="en">English</option></select></label>
  <h2>{t('本机 AI 工具')}</h2>{(['codex','claude'] as const).map(e=><div key={e}><b>{e}</b><code>{paths[e]||t('未检测到')}</code><button onClick={()=>api.configure(e,lang).then(setPaths).catch(fail)}>{t('选择程序')}</button></div>)}
- <h2>{t('资料库位置')}</h2><div><code>{location}</code><button onClick={()=>api.openLibrary().catch(fail)}>{t('打开资料库文件夹')}</button></div><button onClick={()=>setSettings(false)}>{t('完成')}</button></section>}
+ <h2>{t('资料库位置')}</h2>
+ <div className="library-location"><code>{location}</code>
+ <button type="button" disabled={busy||asking||movingLibrary} onClick={chooseLibrary}>{t('选择文件夹')}</button>
+ <button type="button" disabled={movingLibrary} onClick={()=>api.openLibrary().catch(fail)}>{t('打开资料库文件夹')}</button></div>
+ <p className="muted">{t('选择空文件夹可复制当前资料库，也可以打开已有资料库。更改后应用会重新启动。')}</p>
+ {movingLibrary&&<p role="status">{t('正在更改资料库位置…')}</p>}
+ <button disabled={movingLibrary} onClick={()=>setSettings(false)}>{t('完成')}</button></section>}
  {error&&<div role="alert">{t(error)}<button onClick={()=>setError('')}>{t('关闭')}</button></div>}
- {!paper?<main className="library"><h1>{t('论文资料库')}</h1><div className="imports"><section><h2>{t('本地 PDF')}</h2><button className="primary" disabled={busy} onClick={()=>open(api.local)}>{t('选择 PDF 文件')}</button></section><form onSubmit={e=>{e.preventDefault();open(()=>api.arxiv(source))}}><h2>{t('从 arXiv 导入')}</h2><div><input aria-label={t('论文编号或 arXiv 链接')} placeholder={t('论文编号或 arXiv 链接')} value={source} onChange={e=>setSource(e.target.value)}/><button disabled={busy||!source.trim()}>{t('导入')}</button></div></form></div>{busy&&<p role="status">{t('正在导入论文…')}</p>}<Catalog papers={recent} busy={busy} open={id=>open(()=>api.open(id))} updated={updateSummary} fail={fail}/></main>:
+ {!paper?<main className="library"><h1>{t('论文资料库')}</h1><div className="imports"><section><h2>{t('本地 PDF')}</h2><button className="primary" disabled={busy||movingLibrary} onClick={()=>open(api.local)}>{t('选择 PDF 文件')}</button></section><form onSubmit={e=>{e.preventDefault();open(()=>api.arxiv(source))}}><h2>{t('从 arXiv 导入')}</h2><div><input aria-label={t('论文编号或 arXiv 链接')} placeholder={t('论文编号或 arXiv 链接')} value={source} onChange={e=>setSource(e.target.value)}/><button disabled={busy||movingLibrary||!source.trim()}>{t('导入')}</button></div></form></div>{busy&&<p role="status">{t('正在导入论文…')}</p>}<Catalog papers={recent} busy={busy||movingLibrary} open={id=>open(()=>api.open(id))} updated={updateSummary} fail={fail}/></main>:
  <main className="workspace"><Reader key={paper.id} notesVisible={notesVisible} onToggleNotes={()=>setNotesVisible(visible=>!visible)} docRef={doc} paper={paper} active={active} jump={jump} onMark={add} onError={fail}/><aside id="reading-notes" hidden={!notesVisible}><h2>{t('阅读笔记')} <small>{paper.marks.length}</small></h2>
  {!paper.marks.length&&<p className="muted">{t('选中原文，即可高亮、写笔记或询问 AI。')}</p>}
  <div className="passages">{paper.marks.map(m=><button key={m.id} disabled={asking} className={m.id===active?'selected':''} onContextMenu={e=>menu(e,m.id,m.text)} onClick={()=>{setActive(m.id);setJump({mark:m,seq:Date.now()})}}><small>{lang==='en'?'Page '+m.rects[0].page:'第 '+m.rects[0].page+' 页'}</small><span>{m.text}</span></button>)}</div>

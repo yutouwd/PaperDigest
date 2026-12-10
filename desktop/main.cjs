@@ -4,6 +4,7 @@ const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {randomUUID}=require('node:crypto')
 const {library,arxivId,atomic}=require('./library.cjs')
+const {prepareLibraryLocation}=require('./library-location.cjs')
 const {ask,executable}=require('./ai.cjs')
 protocol.registerSchemesAsPrivileged([{scheme:'digest',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true}}])
 let win, job
@@ -11,7 +12,11 @@ const maxBytes=200*1024*1024
 if(!app.requestSingleInstanceLock()) app.quit()
 else app.whenReady().then(()=>{
   const root=app.getPath('userData')
-  const db=library(path.join(root,'library'))
+  const locationFile=path.join(root,'library-location.json')
+  const customLocation=fs.existsSync(locationFile)?JSON.parse(fs.readFileSync(locationFile,'utf8')).path:null
+  const libraryRoot=customLocation||path.join(root,'library')
+  const db=library(libraryRoot,{create:!customLocation})
+  let choosingLocation=false,transferring=false,imports=0
   const settingsFile=path.join(root,'cli.json')
   const settings=fs.existsSync(settingsFile)?JSON.parse(fs.readFileSync(settingsFile,'utf8')):{}
   const dist=path.resolve(__dirname,'../dist')
@@ -23,12 +28,44 @@ else app.whenReady().then(()=>{
   })
   function handle(name,fn){ipcMain.handle(name,(event,...args)=>{
     if(event.senderFrame!==win.webContents.mainFrame||!event.senderFrame.url.startsWith('digest://reader/')) throw Error('请求来源无效')
+    if(transferring)throw Error('正在切换资料库，请稍候')
     return fn(...args)
   })}
   function status(){return Object.fromEntries(['codex','claude'].map(e=>[e,executable(e,settings[e])||'']))}
   handle('status',status)
-  handle('libraryPath',()=>path.join(root,'library'))
-  handle('openLibrary',async()=>{const error=await shell.openPath(path.join(root,'library'));if(error) throw Error(error)})
+  handle('libraryPath',()=>libraryRoot)
+  handle('openLibrary',async()=>{const error=await shell.openPath(libraryRoot);if(error) throw Error(error)})
+  handle('chooseLibrary',async lang=>{
+    if(choosingLocation||imports||job)throw Error('请等待当前操作完成')
+    choosingLocation=true
+    let restarting=false
+    try{
+      const {filePaths}=await dialog.showOpenDialog(win,{
+        title:lang==='en'?'Choose library folder':'选择资料库文件夹',
+        defaultPath:libraryRoot,
+        properties:['openDirectory','createDirectory']
+      })
+      if(!filePaths[0])return
+      if(imports||job)throw Error('请等待当前操作完成')
+      transferring=true
+      const next=await prepareLibraryLocation(libraryRoot,filePaths[0])
+      if(!next)return
+      const {destination,created}=next
+      try{
+        atomic(locationFile,JSON.stringify({path:destination}))
+      }catch(error){
+        await Promise.allSettled(created.map(file=>fs.promises.unlink(file)))
+        throw error
+      }
+      // Restart both processes so pending renderer work stays bound to the old library.
+      app.relaunch(process.env.APPIMAGE?{execPath:process.env.APPIMAGE}:undefined)
+      restarting=true
+      app.quit()
+    }finally{
+      choosingLocation=false
+      if(!restarting)transferring=false
+    }
+  })
   handle('configure',async (engine,lang)=>{
     executable(engine)
     const {filePaths}=await dialog.showOpenDialog(win,{title:lang==='en'?'Select '+engine+' executable':'选择 '+engine+' 可执行文件',properties:['openFile']})
@@ -52,13 +89,20 @@ else app.whenReady().then(()=>{
     if(!response.ok)throw Error('arXiv HTTP '+response.status)
     return response.text()
   })
-  handle('local',async()=>{
+  function importPaper(name,run){
+    handle(name,async(...args)=>{
+      if(choosingLocation)throw Error('请等待当前操作完成')
+      imports++
+      try{return await run(...args)}finally{imports--}
+    })
+  }
+  importPaper('local',async()=>{
     const {filePaths}=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'PDF',extensions:['pdf']}]})
     if(!filePaths[0]) return null
     if(fs.statSync(filePaths[0]).size>maxBytes) throw Error('PDF 超过 200 MB')
     return db.import(await fs.promises.readFile(filePaths[0]),path.basename(filePaths[0],path.extname(filePaths[0])))
   })
-  handle('arxiv',async input=>{
+  importPaper('arxiv',async input=>{
     const id=arxivId(input)
     const res=await net.fetch('https://arxiv.org/pdf/'+id,{signal:AbortSignal.timeout(120000)})
     if(!res.ok) throw Error('arXiv 下载失败（HTTP '+res.status+'）')

@@ -55,3 +55,17 @@ color-scheme:dark;
 .paper-row{padding:10px 0}.paper-heading{flex-wrap:nowrap}.paper-title{border:0;padding:0;background:transparent;font-weight:650;text-align:left;line-height:1.4;overflow-wrap:anywhere}.paper-heading time{margin-left:auto;white-space:nowrap}.version,.paper-tag{padding:0 5px;border-radius:3px;background:var(--hover)}
 .paper-details{margin-top:4px;gap:4px 10px}.authors{max-width:min(42vw,420px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.stars{display:inline-flex}.stars button{border:0;background:transparent;padding:0 2px;line-height:1.6}.edit-paper{margin-left:auto;padding:1px 8px}.paper-row .remark{margin:4px 0 0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .paper-editor{background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:10px;width:min(490px,90vw);max-height:88vh;overflow:auto;padding:22px}.paper-editor::backdrop{background:#1118}.paper-editor label{display:block;margin-top:8px;font-weight:550}.paper-editor label input,.paper-editor label textarea{display:block;width:100%}.paper-editor input{min-width:0}.paper-editor .chips{margin:5px 0}.paper-editor .chips button{font-size:12px}.paper-editor footer{justify-content:flex-end;margin-top:16px}.metadata-info{justify-content:space-between}
+
+.toolbar{flex-wrap:wrap}
+.pdf-search{flex:1 0 100%;display:flex;align-items:center;justify-content:center;gap:6px}
+.pdf-search input{max-width:280px;padding:5px 8px}
+.pdf-search-status{min-width:5ch;text-align:center;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+@media screen and (forced-colors: none){
+  .pdfViewer .textLayer .highlight{--highlight-bg-color:rgb(0 135 200 / .25);--highlight-selected-bg-color:rgb(0 135 200 / .5)}
+  .pdfViewer .textLayer .highlight.selected{outline:1px solid #0076a8}
+  :root[data-theme="dark"] .pdfViewer .textLayer .highlight{--highlight-bg-color:rgb(102 198 255 / .3);--highlight-selected-bg-color:rgb(102 198 255 / .55)}
+  :root[data-theme="dark"] .pdfViewer .textLayer .highlight.selected{outline-color:#80d5ff}
+}
+
+.config .library-location{flex-wrap:wrap}
+.config .library-location code{flex-basis:100%}
