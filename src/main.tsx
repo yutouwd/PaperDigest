@@ -1,7 +1,7 @@
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import type {PDFDocumentProxy} from 'pdfjs-dist'
-import {Catalog} from './Catalog'
+import {Catalog} from './PaperCatalog'
 import {refreshPaper} from './metadata'
 import {Reader} from './Reader'
 import {Locale,useText} from './i18n'

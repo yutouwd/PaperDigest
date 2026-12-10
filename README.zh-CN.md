@@ -2,11 +2,11 @@
 
 [English](README.md) · **简体中文**
 
-Linux 桌面论文阅读器。打开本地 PDF，或输入 arXiv 编号、摘要页、PDF 链接，导入后即可阅读。选择原文可以高亮、记笔记、点击「问 AI」后编辑问题，再点击「发送问题」。点击已保存的选段可返回原文。按 `Ctrl+F` 可搜索 PDF 正文。
+适用于 Linux 和 macOS 的桌面论文阅读器。打开本地 PDF，或输入 arXiv 编号、摘要页、PDF 链接，导入后即可阅读。选择原文可以高亮、记笔记、点击「问 AI」后编辑问题，再点击「发送问题」。点击已保存的选段可返回原文。在 Linux 上按 `Ctrl+F`，在 macOS 上按 `Cmd+F`，可搜索 PDF 正文。
 
 ## 启动与打包
 
-构建需要 Linux、Node.js 20 或更新版本、npm，以及能下载 npm 包和 Electron 构建资源的网络。在项目目录运行：
+在 Linux 或 macOS 上从源码启动，需要 Node.js 20 或更新版本、npm，以及能下载 npm 包和 Electron 构建资源的网络。请在项目目录运行以下命令。
 
 ```sh
 npm install
@@ -15,7 +15,7 @@ npm start
 
 在限制用户命名空间的 Ubuntu 上，`npm start` 会检查系统 Chrome 或 Chromium 的沙箱辅助程序。权限和接口版本匹配时，它会在本项目的 Electron 安装目录中链接该程序。此步骤无需 sudo。
 
-生成独立桌面应用：
+在 Linux 上运行以下命令可生成独立的 AppImage。
 
 ```sh
 npm run dist

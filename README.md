@@ -2,11 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Paper Digest is a Linux desktop reader for research papers. Open a local PDF or import a paper using its arXiv ID, abstract URL, or PDF URL. Press `Ctrl+F` to search the PDF. Select text to highlight it, take notes, or ask an AI a question. Click a saved passage to jump back to its location in the paper.
+Paper Digest is a research paper reader for Linux and macOS. Open a local PDF or import a paper using its arXiv ID, abstract URL, or PDF URL. Press `Ctrl+F` on Linux or `Cmd+F` on macOS to search the PDF. Select text to highlight it, take notes, or ask an AI a question. Click a saved passage to jump back to its location in the paper.
 
 ## Getting started
 
-Building the app requires Linux, Node.js 20 or newer, npm, and network access to download npm packages and Electron build tools. Run these commands from the project directory.
+Running from source on Linux or macOS requires Node.js 20 or newer, npm, and network access to download npm packages and Electron build tools. Run these commands from the project directory.
 
 ```sh
 npm install
@@ -15,7 +15,7 @@ npm start
 
 On Ubuntu systems that restrict user namespaces, the startup script checks for the Chrome or Chromium sandbox helper. If the permissions and API version match, it links the helper into the project's Electron installation. This runs without `sudo`.
 
-Build a standalone AppImage with the following command.
+On Linux, build a standalone AppImage with the following command.
 
 ```sh
 npm run dist
@@ -43,7 +43,7 @@ The app saves notes and drafts as you edit them. Right-click a passage in the si
 
 ## Local data
 
-The default library folder is `Paper Digest/library/` under your Linux user configuration directory. It contains a PDF copy and a JSON record for each paper. In **Settings → Library location**, you can view, open, or change that folder. Choosing an empty folder copies the current library and keeps the source files. Choosing an existing Paper Digest library switches to that collection. The app restarts after the change.
+The default library folder is `library/` inside the app’s Electron user data directory. It contains a PDF copy and a JSON record for each paper. In **Settings → Library location**, you can view, open, or change that folder. Choosing an empty folder copies the current library and keeps the source files. Choosing an existing Paper Digest library switches to that collection. The app restarts after the change.
 
 Copy the entire library folder to back it up. PDFs are deduplicated by content, and you can move the original file after importing it. The file limit is 200 MB. Search and text selection require a PDF text layer. Image-only scans can still be read. The app uses a temporary folder for each CLI request.
 
