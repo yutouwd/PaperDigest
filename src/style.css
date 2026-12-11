@@ -69,3 +69,19 @@ color-scheme:dark;
 
 .config .library-location{flex-wrap:wrap}
 .config .library-location code{flex-basis:100%}
+
+.chat-answer{margin-top:8px;line-height:1.65;overflow-wrap:anywhere}
+.chat-answer :is(h1,h2,h3,h4,h5,h6){margin:1em 0 .45em;line-height:1.35;font-weight:650}
+.chat-answer :is(h1,h2){font-size:1.18em}
+.chat-answer :is(h3,h4,h5,h6){font-size:1.04em}
+.chat-answer p,.chat-answer :is(ul,ol){margin:.55em 0}
+.chat-answer :is(ul,ol){padding-inline-start:1.45em}
+.chat-answer > :first-child{margin-top:0}
+.chat-answer :is(pre,blockquote){margin:.7em 0;font-family:inherit}
+.chat-answer pre,.chat-answer :not(pre)>code{background:var(--hover);border-radius:4px}
+.chat-answer pre{padding:8px;overflow:auto}
+.chat-answer :not(pre)>code{padding:0 .2em;white-space:pre-wrap}
+.chat-answer table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}
+.chat-answer :is(th,td){padding:4px 8px;border:1px solid var(--divider)}
+.chat-answer .answer-math{overflow-x:auto;padding:0 2px}
+.chat-answer .answer-math>.katex-display{width:max-content;min-width:100%;margin:.75em 0}

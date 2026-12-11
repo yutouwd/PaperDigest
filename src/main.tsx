@@ -4,6 +4,7 @@ import type {PDFDocumentProxy} from 'pdfjs-dist'
 import {Catalog} from './Catalog'
 import {refreshPaper} from './metadata'
 import {Reader} from './Reader'
+import {Answer} from './Answer'
 import {Locale,useText} from './i18n'
 import {contextFor} from './context'
 import type {Engine,Mark,Paper,Passage,Summary} from './types'
@@ -130,7 +131,7 @@ function App({setLanguage}:{setLanguage:(lang:'zh'|'en')=>void}){
  {!paper.marks.length&&<p className="muted">{t('选中原文，即可高亮、写笔记或询问 AI。')}</p>}
  <div className="passages">{paper.marks.map(m=><button key={m.id} disabled={asking} className={m.id===active?'selected':''} onContextMenu={e=>menu(e,m.id,m.text)} onClick={()=>{setActive(m.id);setJump({mark:m,seq:Date.now()})}}><small>{lang==='en'?'Page '+m.rects[0].page:'第 '+m.rects[0].page+' 页'}</small><span>{m.text}</span></button>)}</div>
  {mark&&<><blockquote>{mark.text}</blockquote><label>{t('笔记')}<textarea ref={noteRef} value={mark.note} disabled={asking} onChange={e=>edit('note',e.target.value)} placeholder={t('写下你的理解…')}/></label><div className="askhead"><h2>{t('选段问答')}</h2><select aria-label={t('AI 工具')} value={engine} disabled={asking} onChange={e=>setEngine(e.target.value as Engine)}><option value="codex">Codex</option><option value="claude">Claude Code</option></select></div>
- {mark.chat.map(turn=><article key={turn.id} onContextMenu={e=>menu(e,mark.id,turn.question,turn.id)}><b>{turn.question}</b><small>{turn.engine}</small><p>{turn.answer}</p></article>)}
+ {mark.chat.map(turn=><article key={turn.id} onContextMenu={e=>menu(e,mark.id,turn.question,turn.id)}><b>{turn.question}</b><small>{turn.engine}</small><Answer text={turn.answer}/></article>)}
  <textarea ref={questionRef} aria-label={t('问题')} placeholder={t('针对这段原文提问…')} disabled={asking} value={mark.draft} onChange={e=>edit('draft',e.target.value)}/>{asking?<div role="status">{t('正在生成…')} <button onClick={()=>{pending.current?.abort();api.cancel().catch(fail)}}>{t('取消')}</button></div>:<button disabled={!mark.draft.trim()} className="primary" onClick={send}>{t('发送问题')}</button>}</>}</aside></main>}
  {target&&<div className={'interaction '+(target.confirm?'modal':'')} onMouseDown={e=>{if(e.target===e.currentTarget)setTarget(null)}}>{target.confirm?<section role="alertdialog" aria-label={deletion}><h2>{deletion}?</h2><blockquote>{target.excerpt.slice(0,160)}</blockquote>{!target.tid&&<p>{t('将同时移除高亮、笔记、草稿及全部问答。')}</p>}<button autoFocus onClick={()=>setTarget(null)}>{t('取消')}</button> <button onClick={remove}>{t('删除')}</button></section>:<button autoFocus className="deleteAction" style={{left:target.x,top:target.y}} onClick={()=>setTarget({...target,confirm:true})}>{deletion}</button>}</div>}</>
 }
